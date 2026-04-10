@@ -1,0 +1,5 @@
+{
+  "name": "BizAssistant AI",
+  "description": "AI-powered virtual receptionist for local businesses. Handles WhatsApp, missed calls, and web inquiries with intelligent lead qualification and appointment booking.",
+  "requestFramePermissions": []
+}

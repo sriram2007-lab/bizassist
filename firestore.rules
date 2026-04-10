@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Fields: displayName, email, role, photoURL
+    //
+    // Collection: businesses
+    // Document ID: {businessId} (Owner UID)
+    // Fields: name, category, description, ownerEmail, whatsappNumber
+    //
+    // Collection: businesses/{businessId}/leads
+    // Fields: name, phone, email, customerUid, source, status, notes, createdAt, lastInteraction
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(businessId) {
+      return isAuthenticated() && request.auth.uid == businessId;
+    }
+
+    function isCustomer(businessId, leadId) {
+      let lead = get(/databases/$(database)/documents/businesses/$(businessId)/leads/$(leadId)).data;
+      return isAuthenticated() && lead.customerUid == request.auth.uid;
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll(['name', 'ownerEmail']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.ownerEmail is string && data.ownerEmail.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['phone', 'source', 'status', 'createdAt']) &&
+             data.phone is string && data.phone.size() > 5 && data.phone.size() < 20 &&
+             data.source in ['whatsapp', 'web', 'missed_call'] &&
+             data.status in ['new', 'qualified', 'contacted', 'closed'];
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['leadId', 'sender', 'content', 'timestamp']) &&
+             data.sender in ['customer', 'ai'] &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['date', 'time', 'status']) &&
+             data.status in ['pending', 'confirmed', 'cancelled'];
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    match /businesses/{businessId} {
+      allow read: if isAuthenticated(); 
+      allow write: if isOwner(businessId) && isValidBusiness(request.resource.data);
+
+      match /leads/{leadId} {
+        allow read: if isOwner(businessId) || (isAuthenticated() && resource != null && resource.data.customerUid == request.auth.uid);
+        allow create: if isValidLead(request.resource.data) && (request.resource.data.customerUid == request.auth.uid || !('customerUid' in request.resource.data));
+        allow update, delete: if isOwner(businessId) && isValidLead(request.resource.data);
+
+        match /messages/{messageId} {
+          allow read: if isOwner(businessId) || isCustomer(businessId, leadId);
+          allow create: if isValidMessage(request.resource.data);
+        }
+      }
+
+      match /appointments/{appointmentId} {
+        allow read: if isOwner(businessId) || (isAuthenticated() && resource != null && resource.data.customerUid == request.auth.uid);
+        allow create: if isValidAppointment(request.resource.data);
+        allow update, delete: if isOwner(businessId) && isValidAppointment(request.resource.data);
+      }
+
+      match /notifications/{notificationId} {
+        allow read, update, delete: if isOwner(businessId);
+        allow create: if true; 
+      }
+    }
+
+    // Collection Group Rules for Customer Portal
+    match /{path=**}/leads/{leadId} {
+      allow read: if isAuthenticated() && resource != null && resource.data.customerUid == request.auth.uid;
+    }
+
+    match /{path=**}/appointments/{appointmentId} {
+      allow read: if isAuthenticated() && resource != null && resource.data.customerUid == request.auth.uid;
+    }
+    
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

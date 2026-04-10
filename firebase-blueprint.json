@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "Business": {
+      "title": "Business",
+      "description": "Information about the business using the assistant",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the store/business" },
+        "category": { "type": "string", "description": "Business category (e.g., Clinic, Salon)" },
+        "description": { "type": "string", "description": "Brief description for AI context" },
+        "ownerEmail": { "type": "string", "format": "email" },
+        "whatsappNumber": { "type": "string", "description": "Business WhatsApp number" }
+      },
+      "required": ["name", "ownerEmail"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information and role",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["owner", "customer"] },
+        "photoURL": { "type": "string" }
+      },
+      "required": ["role", "email"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Customer lead captured by the assistant",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "customerUid": { "type": "string", "description": "UID of the logged-in customer" },
+        "source": { "type": "string", "enum": ["whatsapp", "web", "missed_call"] },
+        "status": { "type": "string", "enum": ["new", "qualified", "contacted", "closed"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastInteraction": { "type": "string", "format": "date-time" }
+      },
+      "required": ["phone", "source", "status", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A message in a conversation",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string" },
+        "sender": { "type": "string", "enum": ["customer", "ai"] },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leadId", "sender", "content", "timestamp"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notification for the business owner",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["missed_call", "new_lead", "appointment"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "relatedId": { "type": "string", "description": "ID of the lead or appointment" }
+      },
+      "required": ["type", "title", "message", "read", "createdAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled appointment",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "time": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled"] },
+        "notes": { "type": "string" }
+      },
+      "required": ["leadId", "date", "time", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles and roles"
+    },
+    "/businesses/{businessId}": {
+      "schema": "Business",
+      "description": "Business settings and profile"
+    },
+    "/businesses/{businessId}/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Leads for a specific business"
+    },
+    "/businesses/{businessId}/leads/{leadId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Conversation history for a lead"
+    },
+    "/businesses/{businessId}/appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Appointments for a business"
+    },
+    "/businesses/{businessId}/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Notifications for the business owner"
+    }
+  }
+}
